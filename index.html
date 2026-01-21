@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Accent Trainer (Mac en-US)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Arial, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    h1 { margin: 0 0 8px; }
+    small { color: #555; }
+    textarea { width: 100%; height: 200px; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid #ddd; }
+    .card { border: 1px solid #ddd; border-radius: 14px; padding: 12px; margin-top: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 10px 0; }
+    button { padding: 10px 14px; border-radius: 12px; border: 1px solid #ddd; background: #fff; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    select, input[type="range"] { font-size: 14px; }
+    .pill { display:inline-block; padding: 2px 8px; border:1px solid #ddd; border-radius: 999px; font-size:12px; margin-left:6px; }
+    .status { font-size: 14px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <h1>Accent Trainer <span class="pill">Mac voices</span> <span class="pill">en-US</span></h1>
+  <p><small>Colle ton texte en anglais → Speak → Pause/Resume à volonté. Pas de BD, tout reste local.</small></p>
+
+  <textarea id="text" spellcheck="false">Hello! Paste your English text here.
+This tool uses your Mac's American English voices when available.
+Pause, resume, and practice sentence by sentence.</textarea>
+
+  <div class="card">
+    <div class="row">
+      <label>Voix :
+        <select id="voice"></select>
+      </label>
+
+      <label>Vitesse :
+        <input id="rate" type="range" min="0.6" max="1.4" step="0.05" value="1.0">
+        <span id="rateVal" class="mono">1.00</span>
+      </label>
+
+      <label>Pitch :
+        <input id="pitch" type="range" min="0.7" max="1.3" step="0.05" value="1.0">
+        <span id="pitchVal" class="mono">1.00</span>
+      </label>
+    </div>
+
+    <div class="row">
+      <button id="btnSpeak">▶️ Speak</button>
+      <button id="btnPause" disabled>⏸️ Pause</button>
+      <button id="btnResume" disabled>⏯️ Resume</button>
+      <button id="btnStop" disabled>⏹️ Stop</button>
+      <span class="status" id="status"><small>Ready.</small></span>
+    </div>
+
+    <p><small>
+      Astuce : mets des retours à la ligne et de la ponctuation pour une meilleure intonation.
+      Si tu n’as pas de voix <span class="mono">en-US</span>, l’app choisira la meilleure voix anglaise dispo.
+    </small></p>
+  </div>
+
+<script>
+  // --- UI elements ---
+  const textEl = document.getElementById('text');
+  const voiceSelect = document.getElementById('voice');
+  const rateEl = document.getElementById('rate');
+  const pitchEl = document.getElementById('pitch');
+  const rateVal = document.getElementById('rateVal');
+  const pitchVal = document.getElementById('pitchVal');
+
+  const btnSpeak = document.getElementById('btnSpeak');
+  const btnPause = document.getElementById('btnPause');
+  const btnResume = document.getElementById('btnResume');
+  const btnStop = document.getElementById('btnStop');
+  const statusEl = document.getElementById('status');
+
+  // --- State ---
+  let isSpeaking = false;
+
+  // Keep selection stable
+  function preferredVoiceName(voices) {
+    // Prefer en-US, then any English
+    const enUS = voices.find(v => (v.lang || "").toLowerCase() === "en-us");
+    if (enUS) return enUS.name;
+
+    const en = voices.find(v => (v.lang || "").toLowerCase().startsWith("en-"));
+    if (en) return en.name;
+
+    return voices[0]?.name || "";
+  }
+
+  function loadVoices() {
+    const voices = speechSynthesis.getVoices();
+    voiceSelect.innerHTML = "";
+
+    // Sort: en-US first, then other en-*, then the rest
+    const sorted = voices.slice().sort((a, b) => {
+      const al = (a.lang || "").toLowerCase();
+      const bl = (b.lang || "").toLowerCase();
+      const aUS = al === "en-us";
+      const bUS = bl === "en-us";
+      const aEN = al.startsWith("en-");
+      const bEN = bl.startsWith("en-");
+      return (bUS - aUS) || (bEN - aEN) || a.name.localeCompare(b.name);
+    });
+
+    for (const v of sorted) {
+      const opt = document.createElement("option");
+      opt.value = v.name;
+      opt.textContent = `${v.name} (${v.lang || "unknown"})`;
+      voiceSelect.appendChild(opt);
+    }
+
+    // Auto-select best voice if nothing selected
+    const best = preferredVoiceName(sorted);
+    if (best) voiceSelect.value = best;
+  }
+
+  // Voices sometimes load asynchronously
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+
+  function setStatus(msg) {
+    statusEl.innerHTML = `<small>${msg}</small>`;
+  }
+
+  function setButtons(state) {
+    // state: "idle" | "speaking" | "paused"
+    if (state === "idle") {
+      btnSpeak.disabled = false;
+      btnPause.disabled = true;
+      btnResume.disabled = true;
+      btnStop.disabled = true;
+    } else if (state === "speaking") {
+      btnSpeak.disabled = true;
+      btnPause.disabled = false;
+      btnResume.disabled = true;
+      btnStop.disabled = false;
+    } else if (state === "paused") {
+      btnSpeak.disabled = true;
+      btnPause.disabled = true;
+      btnResume.disabled = false;
+      btnStop.disabled = false;
+    }
+  }
+
+  function chunkText(txt) {
+    // split in manageable sentences; keeps punctuation
+    const chunks = txt
+      .replace(/\r/g, "")
+      .split(/(?<=[.!?])\s+/)  // split after sentence end
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    return chunks.length ? chunks : [txt.trim()];
+  }
+
+  function pickVoice() {
+    const voices = speechSynthesis.getVoices();
+    return voices.find(v => v.name === voiceSelect.value) || null;
+  }
+
+  async function speak() {
+    const txt = textEl.value.trim();
+    if (!txt) {
+      setStatus("Paste some English text first.");
+      return;
+    }
+
+    // stop any current speech
+    speechSynthesis.cancel();
+    isSpeaking = true;
+    setButtons("speaking");
+    setStatus("Speaking…");
+
+    const chunks = chunkText(txt);
+    let i = 0;
+
+    const speakNext = () => {
+      if (!isSpeaking) return;
+
+      if (i >= chunks.length) {
+        isSpeaking = false;
+        setButtons("idle");
+        setStatus("Done.");
+        return;
+      }
+
+      const utter = new SpeechSynthesisUtterance(chunks[i]);
+      const v = pickVoice();
+      if (v) utter.voice = v;
+
+      utter.rate = parseFloat(rateEl.value);
+      utter.pitch = parseFloat(pitchEl.value);
+
+      utter.onend = () => { i++; speakNext(); };
+      utter.onerror = () => { i++; speakNext(); };
+
+      speechSynthesis.speak(utter);
+    };
+
+    speakNext();
+  }
+
+  function pause() {
+    if (!speechSynthesis.speaking) return;
+    speechSynthesis.pause();
+    setButtons("paused");
+    setStatus("Paused.");
+  }
+
+  function resume() {
+    speechSynthesis.resume();
+    setButtons("speaking");
+    setStatus("Speaking…");
+  }
+
+  function stop() {
+    isSpeaking = false;
+    speechSynthesis.cancel();
+    setButtons("idle");
+    setStatus("Stopped.");
+  }
+
+  // UI bindings
+  rateEl.addEventListener("input", () => rateVal.textContent = Number(rateEl.value).toFixed(2));
+  pitchEl.addEventListener("input", () => pitchVal.textContent = Number(pitchEl.value).toFixed(2));
+
+  btnSpeak.addEventListener("click", speak);
+  btnPause.addEventListener("click", pause);
+  btnResume.addEventListener("click", resume);
+  btnStop.addEventListener("click", stop);
+
+  // Safety: stop on page unload
+  window.addEventListener("beforeunload", () => speechSynthesis.cancel());
+
+  // initial UI
+  rateVal.textContent = Number(rateEl.value).toFixed(2);
+  pitchVal.textContent = Number(pitchEl.value).toFixed(2);
+  setButtons("idle");
+  setStatus("Ready.");
+</script>
+</body>
+</html>
