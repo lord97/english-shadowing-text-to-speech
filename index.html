@@ -17,14 +17,42 @@
     .pill { display:inline-block; padding: 2px 8px; border:1px solid #ddd; border-radius: 999px; font-size:12px; margin-left:6px; }
     .status { font-size: 14px; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .footer {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid #ddd;
+      text-align: center;
+    }
+
+    .footer h1 {
+      font-size: 22px;
+      margin-bottom: 4px;
+    }
+
+    .footer h3 {
+      font-size: 14px;
+      font-weight: normal;
+      color: #555;
+      margin-bottom: 12px;
+    }
+
+    .footer a {
+      text-decoration: none;
+      color: #0077b5;
+      font-weight: 500;
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+
   </style>
 </head>
 <body>
-  <h1>Accent Trainer <span class="pill">Mac voices</span> <span class="pill">en-US</span></h1>
-  <p><small>Colle ton texte en anglais → Speak → Pause/Resume à volonté. Pas de BD, tout reste local.</small></p>
+  <h1>Accent Trainer <span class="pill">Your computer voices</span> <span class="pill">en-US</span></h1>
 
-  <textarea id="text" spellcheck="false">Hello! Paste your English text here.
-This tool uses your Mac's American English voices when available.
+  <textarea id="text" spellcheck="false">Hello! This is a placeholder text.
+Currently This tool uses your Computer American English voices when available.
 Pause, resume, and practice sentence by sentence.</textarea>
 
   <div class="card">
@@ -53,10 +81,21 @@ Pause, resume, and practice sentence by sentence.</textarea>
     </div>
 
     <p><small>
-      Astuce : mets des retours à la ligne et de la ponctuation pour une meilleure intonation.
+      Astuce : Mettre des retours à la ligne et de la ponctuation pour une meilleure intonation.
       Si tu n’as pas de voix <span class="mono">en-US</span>, l’app choisira la meilleure voix anglaise dispo.
     </small></p>
   </div>
+
+  <footer class="footer">
+    <h1>Hello, I'm Mohamed Bachir SANOU 👋</h1>
+    <h3>MSc Software Engineering @ USTC | AI/ML & Full-Stack Developer</h3>
+
+    <p>
+      <a href="https://www.linkedin.com/in/mohamed-bachir-sanou/" target="_blank">LinkedIn</a> •
+      <a href="mailto:sanoumohamed@mail.ustc.edu.cn">Email</a> •
+      <a href="https://lord97.github.io/my-portfolio/" target="_blank">Portfolio</a>
+    </p>
+  </footer>
 
 <script>
   // --- UI elements ---
